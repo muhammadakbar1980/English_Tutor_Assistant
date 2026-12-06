@@ -268,14 +268,44 @@ def _split_for_tts(text: str, limit: int = TTS_MAX_CHARS):
     return [p for p in pieces if p]
 
 
+def _read_wav(data: bytes):
+    """
+    Reads a WAV file by hand. Groq streams its audio, so the WAV header contains a
+    placeholder size (0xFFFFFFFF) that Python's wave module cannot handle.
+    Returns (channels, sample_width, sample_rate, pcm_bytes).
+    """
+    import struct
+    channels, width, rate = 1, 2, 24000
+    pos, pcm = 12, b""                                   # skip "RIFF....WAVE"
+    while pos + 8 <= len(data):
+        chunk_id = data[pos:pos + 4]
+        size = struct.unpack("<I", data[pos + 4:pos + 8])[0]
+        body = pos + 8
+        if chunk_id == b"fmt ":
+            channels, rate = struct.unpack("<HI", data[body + 2:body + 8])
+            width = struct.unpack("<H", data[body + 14:body + 16])[0] // 8
+        elif chunk_id == b"data":
+            end = len(data) if size in (0, 0xFFFFFFFF) or body + size > len(data) else body + size
+            pcm = data[body:end]
+            break
+        pos = body + size + (size % 2)
+    frame = channels * width
+    return channels, width, rate, pcm[:len(pcm) - len(pcm) % frame]
+
+
 def _join_wavs(wav_list):
+    """Joins several WAV clips into one clean WAV file."""
     out = io.BytesIO()
+    params = None
     with wave.open(out, "wb") as writer:
-        for i, data in enumerate(wav_list):
-            with wave.open(io.BytesIO(data), "rb") as reader:
-                if i == 0:
-                    writer.setparams(reader.getparams())
-                writer.writeframes(reader.readframes(reader.getnframes()))
+        for data in wav_list:
+            channels, width, rate, pcm = _read_wav(data)
+            if params is None:
+                params = (channels, width, rate)
+                writer.setnchannels(channels)
+                writer.setsampwidth(width)
+                writer.setframerate(rate)
+            writer.writeframes(pcm)
     return out.getvalue()
 
 
