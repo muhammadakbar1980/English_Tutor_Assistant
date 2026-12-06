@@ -346,18 +346,20 @@ def page_home():
 
     section("CHOOSE YOUR PRACTICE")
     features = [
-        ("💬", "AI Tutor", "Ask anything. Nova searches the web, your notes and the dictionary to teach you."),
-        ("📘", "Lessons", "Get a full mini-lesson on any grammar or vocabulary topic, then take a quiz."),
-        ("✍️", "Writing Coach", "Write essays, emails or IELTS tasks and get scores, corrections and a better version."),
-        ("🎙️", "Speaking Coach", "Record your answer. Get fluency, grammar and vocabulary feedback plus a model answer."),
-        ("🎧", "Listening Lab", "Listen to AI-generated dialogues and talks, then answer comprehension questions."),
-        ("📂", "My Materials", "Upload PDFs, Word files or notes and let the tutor teach from them."),
+        ("💬", "AI Tutor", "tutor", "Ask anything. Nova searches the web, your notes and the dictionary to teach you."),
+        ("📘", "Lessons", "lessons", "Get a full mini-lesson on any grammar or vocabulary topic, then take a quiz."),
+        ("✍️", "Writing Coach", "writing", "Write essays, emails or IELTS tasks and get scores, corrections and a better version."),
+        ("🎙️", "Speaking Coach", "speaking", "Record your answer. Get fluency, grammar and vocabulary feedback plus a model answer."),
+        ("🎧", "Listening Lab", "listening", "Listen to AI-generated dialogues and talks, then answer comprehension questions."),
+        ("📂", "My Materials", "materials", "Upload PDFs, Word files or notes and let the tutor teach from them."),
     ]
     for row in (features[:3], features[3:]):
         cols = st.columns(3)
-        for col, (icon, title, text) in zip(cols, row):
+        for col, (icon, title, page_key, text) in zip(cols, row):
             with col:
                 card(icon, title, text)
+                if st.button(f"Open {title} →", key=f"open_{page_key}", width="stretch"):
+                    st.switch_page(PAGES[page_key])
         st.write("")
 
     section("SESSION PROGRESS")
@@ -806,13 +808,14 @@ with st.sidebar:
         st.rerun()
 
 # ---------------- Navigation (top bar, collapses nicely on mobile) ----------------
-pages = [
-    st.Page(page_home, title="Home", icon="🏠", url_path="home", default=True),
-    st.Page(page_tutor, title="AI Tutor", icon="💬", url_path="tutor"),
-    st.Page(page_lessons, title="Lessons", icon="📘", url_path="lessons"),
-    st.Page(page_writing, title="Writing", icon="✍️", url_path="writing"),
-    st.Page(page_speaking, title="Speaking", icon="🎙️", url_path="speaking"),
-    st.Page(page_listening, title="Listening", icon="🎧", url_path="listening"),
-    st.Page(page_library, title="My Materials", icon="📂", url_path="materials"),
-]
-st.navigation(pages, position="top").run()
+PAGES = {
+    "home": st.Page(page_home, title="Home", icon="🏠", url_path="home", default=True),
+    "tutor": st.Page(page_tutor, title="AI Tutor", icon="💬", url_path="tutor"),
+    "lessons": st.Page(page_lessons, title="Lessons", icon="📘", url_path="lessons"),
+    "writing": st.Page(page_writing, title="Writing", icon="✍️", url_path="writing"),
+    "speaking": st.Page(page_speaking, title="Speaking", icon="🎙️", url_path="speaking"),
+    "listening": st.Page(page_listening, title="Listening", icon="🎧", url_path="listening"),
+    "materials": st.Page(page_library, title="My Materials", icon="📂", url_path="materials"),
+}
+# Menu in the sidebar: always visible on computers and opens with the ">" button on phones
+st.navigation(list(PAGES.values()), position="sidebar", expanded=True).run()
