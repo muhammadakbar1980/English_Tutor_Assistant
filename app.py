@@ -14,7 +14,7 @@ import streamlit as st
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # find backend.py
 
 st.set_page_config(page_title="LinguaPulse · AI English Tutor", page_icon="⚡",
-                   layout="wide", initial_sidebar_state="auto")
+                   layout="wide", initial_sidebar_state="collapsed")
 
 import backend                                                   # noqa: E402
 from backend import (APP_NAME, TAGLINE, CHAT_MODELS, GOALS, LEVELS,  # noqa: E402
@@ -56,7 +56,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
 html, body, [class*="css"], .stMarkdown, p, li, label, input, textarea, button{
   font-family:'Inter','Noto Nastaliq Urdu',sans-serif;
 }
-.block-container{max-width:1150px; padding-top:1.2rem; padding-bottom:5rem;}
+.block-container{max-width:1150px; padding-top:4.2rem; padding-bottom:5rem;}
 .stMarkdown p, .stMarkdown li{unicode-bidi:plaintext; text-align:start; line-height:1.75; font-size:1rem;}
 .stMarkdown strong{color:#ffffff;}
 .stMarkdown a{color:var(--neon) !important;}
@@ -76,12 +76,14 @@ html, body, [class*="css"], .stMarkdown, p, li, label, input, textarea, button{
 /* Cards */
 .card{
   background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px 20px;
-  height:100%; transition:border-color .15s ease, box-shadow .15s ease;
+  min-height:165px; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden;
+  margin-bottom:10px; transition:border-color .15s ease, box-shadow .15s ease;
 }
 .card:hover{border-color:var(--neon); box-shadow:var(--glow);}
 .card .icon{font-size:1.7rem;}
-.card h4{margin:.45rem 0 .3rem 0; color:#ffffff !important; font-weight:700;}
-.card p{color:var(--muted) !important; font-size:.95rem; margin:0;}
+.card h4{margin:.4rem 0 .35rem 0 !important; padding:0 !important; font-size:1.15rem !important; color:#ffffff !important; font-weight:700;}
+.card p{color:var(--muted) !important; font-size:.95rem; margin:0; line-height:1.45;
+  }
 
 /* Stat tiles */
 .stat{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; text-align:center;}
@@ -169,15 +171,16 @@ section[data-testid="stSidebar"]{background:#0c1430 !important; border-right:1px
 [data-testid="stToolbar"] button, [data-testid="stToolbar"] a,
 [data-testid="stHeader"] button, [data-testid="stHeader"] a,
 [data-testid="stMainMenu"] button, [data-testid="stAppDeployButton"] button{
-  color:#ffffff !important; opacity:1 !important;
-  background:var(--panel2) !important; border:1px solid var(--line) !important; border-radius:10px !important;
+  color:var(--neon) !important; opacity:1 !important;
+  background:linear-gradient(135deg,#16224d,#1d2f6b) !important; border:1px solid var(--neon) !important;
+  border-radius:10px !important; box-shadow:0 0 10px rgba(56,217,255,.25);
 }
 [data-testid="stToolbar"] button:hover, [data-testid="stHeader"] button:hover,
 [data-testid="stToolbar"] a:hover, [data-testid="stHeader"] a:hover{border-color:var(--neon) !important; box-shadow:var(--glow);}
 [data-testid="stToolbar"] svg, [data-testid="stHeader"] svg, [data-testid="stMainMenu"] svg{
-  color:#ffffff !important; fill:currentColor; opacity:1 !important;
+  color:var(--neon) !important; fill:currentColor; opacity:1 !important;
 }
-[data-testid="stToolbar"] span, [data-testid="stToolbar"] p, [data-testid="stHeader"] span{color:#ffffff !important;}
+[data-testid="stToolbar"] span, [data-testid="stToolbar"] p, [data-testid="stHeader"] span{color:var(--neon) !important; font-weight:600;}
 [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"] button,
 [data-testid="stSidebarCollapsedControl"] button{
   color:var(--bg) !important; background:var(--neon) !important; border-radius:10px !important; opacity:1 !important;
@@ -189,10 +192,39 @@ section[data-testid="stSidebar"]{background:#0c1430 !important; border-right:1px
 [data-testid="stMainMenuPopover"], [data-testid="stMainMenuList"]{background:#121a38 !important;}
 [data-testid="stMainMenuPopover"] *, [data-testid="stMainMenuList"] *{color:var(--text) !important;}
 
+/* App bar */
+.stats{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:6px;}
+.st-key-appbar{
+  position:relative; z-index:50; background:#0d1430;
+  border:1px solid var(--line); border-radius:16px; padding:8px 12px; margin-bottom:14px; flex-wrap:nowrap !important;
+}
+.st-key-appbar .brand{font-family:'Orbitron',sans-serif; font-weight:800; font-size:1.15rem; color:#ffffff;
+  text-shadow:0 0 10px rgba(56,217,255,.55); white-space:nowrap;}
+.st-key-appbar > div:first-child{flex:1 1 auto !important; min-width:0 !important;}
+.st-key-appbar [data-testid="stMarkdownContainer"], .st-key-appbar [data-testid="stMarkdownContainer"] div{margin:0 !important; padding:0 !important;}
+.st-key-appbar .brand{display:block; line-height:1.5; overflow:hidden; text-overflow:ellipsis;}
+[data-testid="stPopover"] button{
+  background:var(--panel2) !important; border:1px solid var(--neon) !important; border-radius:12px !important;
+  color:#ffffff !important; min-height:42px; font-weight:600;
+}
+[data-testid="stPopover"] button p{color:#ffffff !important;}
+[data-testid="stPopover"] button:hover{box-shadow:var(--glow);}
+[data-testid="stPopoverBody"]{background:#121a38 !important; border:1px solid var(--line) !important; border-radius:14px !important;}
+[data-testid="stPopoverBody"] *{color:var(--text);}
+[data-testid="stPageLink"] a{border-radius:10px; padding:8px 10px; border:1px solid transparent;}
+[data-testid="stPageLink"] a:hover{background:#1d2a57 !important; border-color:var(--line);}
+[data-testid="stPageLink"] a span, [data-testid="stPageLink"] a p{color:var(--text) !important; font-size:1rem;}
+[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="stExpandSidebarButton"]{display:none !important;}
+
 footer{visibility:hidden;}
 
 /* Mobile */
 @media (max-width: 768px){
+  .stats{grid-template-columns:repeat(2,1fr); gap:10px;}
+  .block-container{padding-top:3.8rem !important;}
+  .st-key-appbar{padding:6px 8px;}
+  .st-key-appbar .brand{font-size:.95rem;}
+  [data-testid="stPopover"] button{min-height:40px; padding:4px 10px;}
   /* iPhone: 16px text stops Safari zooming in when you tap a box */
   input, textarea, select, .stTextArea textarea, .stTextInput input, [data-testid="stChatInput"] textarea{font-size:16px !important;}
   .stButton>button, .stFormSubmitButton>button{min-height:46px;}            /* easy to tap */
@@ -376,32 +408,28 @@ def page_home():
             "your tutor remembers your level, scores and mistakes during this session.")
 
     s = st.session_state
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        stat(s.activity, "Activities")
-    with c2:
-        stat(len(s.lessons), "Lessons")
-    with c3:
-        avg = [v for v in (memory.skill_average(k) for k in ("Writing", "Speaking", "Listening", "Quiz")) if v]
-        stat(round(sum(avg) / len(avg)) if avg else "—", "Avg score")
-    with c4:
-        stat(len(s.mistakes), "Mistakes logged")
+    avg = [v for v in (memory.skill_average(k) for k in ("Writing", "Speaking", "Listening", "Quiz")) if v]
+    tiles = [(s.activity, "Activities"), (len(s.lessons), "Lessons"),
+             (round(sum(avg) / len(avg)) if avg else "—", "Avg score"), (len(s.mistakes), "Mistakes")]
+    st.markdown("<div class='stats'>" + "".join(
+        f"<div class='stat'><div class='num'>{esc(v)}</div><div class='lbl'>{esc(l)}</div></div>"
+        for v, l in tiles) + "</div>", unsafe_allow_html=True)
 
     section("CHOOSE YOUR PRACTICE")
     features = [
-        ("💬", "AI Tutor", "tutor", "Ask anything. Nova searches the web, your notes and the dictionary to teach you."),
-        ("📘", "Lessons", "lessons", "Get a full mini-lesson on any grammar or vocabulary topic, then take a quiz."),
-        ("✍️", "Writing Coach", "writing", "Write essays, emails or IELTS tasks and get scores, corrections and a better version."),
-        ("🎙️", "Speaking Coach", "speaking", "Record your answer. Get fluency, grammar and vocabulary feedback plus a model answer."),
-        ("🎧", "Listening Lab", "listening", "Listen to AI-generated dialogues and talks, then answer comprehension questions."),
-        ("📂", "My Materials", "materials", "Upload PDFs, Word files or notes and let the tutor teach from them."),
+        ("💬", "AI Tutor", "tutor", "Ask any English question. Nova searches the web and your notes."),
+        ("📘", "Lessons", "lessons", "Learn any grammar or vocabulary topic, then take a short quiz."),
+        ("✍️", "Writing Coach", "writing", "Write emails, essays or IELTS tasks and get scores and fixes."),
+        ("🎙️", "Speaking Coach", "speaking", "Record your answer and get fluency and grammar feedback."),
+        ("🎧", "Listening Lab", "listening", "Listen to AI dialogues and answer comprehension questions."),
+        ("📂", "My Materials", "materials", "Upload PDFs, Word files or notes for the tutor to teach from."),
     ]
     for row in (features[:3], features[3:]):
         cols = st.columns(3)
         for col, (icon, title, page_key, text) in zip(cols, row):
             with col:
                 card(icon, title, text)
-                if st.button(f"Open {title} →", key=f"open_{page_key}", width="stretch"):
+                if st.button("Open →", key=f"open_{page_key}", width="stretch"):
                     st.switch_page(PAGES[page_key])
         st.write("")
 
@@ -815,42 +843,6 @@ def page_library():
 inject_css()
 memory.memory_init()
 
-# ---------------- Sidebar: learner settings + short-term memory ----------------
-with st.sidebar:
-    st.markdown(f"<h2 style='font-family:Orbitron;color:#38d9ff;margin-bottom:0'>⚡ {APP_NAME}</h2>"
-                "<p style='color:#c3cee6;margin-top:2px'>AI English Tutor</p>", unsafe_allow_html=True)
-
-    if not get_api_key():
-        st.text_input("Groq API key", type="password", key="user_api_key",
-                      help="On Render, set GROQ_API_KEY in Environment to hide this box.")
-
-    st.selectbox("Your level", LEVELS, key="level")
-    st.selectbox("Your goal", GOALS, key="goal")
-    st.toggle("Explain in Urdu too", key="explain_urdu")
-    with st.expander("⚙️ AI & voice settings"):
-        labels = list(CHAT_MODELS)
-        current = [k for k, v in CHAT_MODELS.items() if v == st.session_state.model]
-        choice = st.selectbox("AI model", labels, index=labels.index(current[0]) if current else 0)
-        st.session_state.model = CHAT_MODELS[choice]
-        st.selectbox("Tutor voice", TTS_VOICES, key="voice")
-
-    st.markdown("#### 🧠 Session memory")
-    st.markdown(f"<div class='memory'>{html.escape(memory.memory_summary()).replace(chr(10), '<br>')}</div>",
-                unsafe_allow_html=True)
-    st.caption("Memory lasts until you close or refresh this tab.")
-    with st.expander("🩺 System check"):
-        st.caption("Tests each part of the app and shows what works.")
-        if st.button("Run check", width="stretch"):
-            run_system_check()
-
-    if st.button("♻️ Start a new session", width="stretch"):
-        memory.memory_reset()
-        for k in list(st.session_state):
-            if k.startswith(("_audio_", "_quiz_", "lesson", "writing_", "speak_", "listen")):
-                del st.session_state[k]
-        st.rerun()
-
-# ---------------- Navigation (top bar, collapses nicely on mobile) ----------------
 PAGES = {
     "home": st.Page(page_home, title="Home", icon="🏠", url_path="home", default=True),
     "tutor": st.Page(page_tutor, title="AI Tutor", icon="💬", url_path="tutor"),
@@ -860,5 +852,47 @@ PAGES = {
     "listening": st.Page(page_listening, title="Listening", icon="🎧", url_path="listening"),
     "materials": st.Page(page_library, title="My Materials", icon="📂", url_path="materials"),
 }
-# Menu in the sidebar: always visible on computers and opens with the ">" button on phones
-st.navigation(list(PAGES.values()), position="sidebar", expanded=True).run()
+current_page = st.navigation(list(PAGES.values()), position="hidden")   # menu is drawn in the app bar
+
+
+def app_bar():
+    """Mobile-app style top bar: brand + Menu, Settings and Memory buttons (no sidebar needed)."""
+    with st.container(horizontal=True, vertical_alignment="center", gap="small", key="appbar"):
+        st.markdown(f"<div class='brand'>⚡ {APP_NAME}</div>", unsafe_allow_html=True)
+
+        with st.popover("☰", help="Menu"):
+            for page in PAGES.values():
+                st.page_link(page, width="stretch")
+
+        with st.popover("⚙️", help="Settings"):
+            st.markdown("**Learning settings**")
+            if not get_api_key():
+                st.text_input("Groq API key", type="password", key="user_api_key",
+                              help="Add GROQ_API_KEY in Streamlit secrets to hide this box.")
+            st.selectbox("Your level", LEVELS, key="level")
+            st.selectbox("Your goal", GOALS, key="goal")
+            st.toggle("Explain in Urdu too", key="explain_urdu")
+            labels = list(CHAT_MODELS)
+            current = [k for k, v in CHAT_MODELS.items() if v == st.session_state.model]
+            choice = st.selectbox("AI model", labels, index=labels.index(current[0]) if current else 0)
+            st.session_state.model = CHAT_MODELS[choice]
+            st.selectbox("Tutor voice", TTS_VOICES, key="voice")
+            with st.expander("🩺 System check"):
+                if st.button("Run check", width="stretch"):
+                    run_system_check()
+
+        with st.popover("🧠", help="Session memory"):
+            st.markdown("**🧠 Session memory**")
+            st.markdown(f"<div class='memory'>{html.escape(memory.memory_summary()).replace(chr(10), '<br>')}</div>",
+                        unsafe_allow_html=True)
+            st.caption("Memory lasts until you close or refresh the app.")
+            if st.button("♻️ Start a new session", width="stretch"):
+                memory.memory_reset()
+                for k in list(st.session_state):
+                    if k.startswith(("_audio_", "_quiz_", "lesson", "writing_", "speak_", "listen")):
+                        del st.session_state[k]
+                st.rerun()
+
+
+app_bar()
+current_page.run()
