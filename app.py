@@ -7,6 +7,7 @@ Run locally:  streamlit run app.py
 import html
 import os
 import sys
+import traceback
 
 import streamlit as st
 
@@ -245,6 +246,7 @@ def speak_button(text: str, key: str, label="🔊 Listen"):
             try:
                 st.session_state[store] = audio.text_to_speech(text, st.session_state.voice)
             except Exception as e:
+                traceback.print_exc()
                 st.error(f"Voice failed: {e}")
     if store in st.session_state:
         data, mime = st.session_state[store]
@@ -398,6 +400,7 @@ def page_tutor():
                                                       use_materials=use_mat, on_step=on_step)
                 status.update(label=f"Done · {len(steps)} tool step(s)", state="complete")
         except Exception as e:
+            traceback.print_exc()
             answer, srcs = f"⚠️ Sorry, something went wrong: {e}", []
 
     st.session_state.chat.append({"role": "assistant", "content": answer, "sources": srcs})
@@ -425,7 +428,10 @@ def page_lessons():
     source = c2.radio("Learn from", list(options), horizontal=True)
     pills(IDEAS)
 
-    if st.button("🚀 Teach me", type="primary", disabled=not topic.strip()) and not need_key():
+    if st.button("🚀 Teach me", type="primary") and not need_key():
+        if not topic.strip():
+            st.warning("Please type a lesson topic first.")
+            st.stop()
         mode = options[source]
         try:
             with st.status("Preparing your lesson…", expanded=True) as status:
@@ -443,6 +449,7 @@ def page_lessons():
             st.session_state.pop("lesson_quiz", None)
             memory.log_lesson(topic.strip())
         except Exception as e:
+            traceback.print_exc()
             st.error(f"Could not build the lesson: {e}")
 
     lesson = st.session_state.get("lesson")
@@ -462,6 +469,7 @@ def page_lessons():
                 st.session_state.lesson_quiz = data.get("questions", [])
                 st.session_state.quiz_round = st.session_state.get("quiz_round", 0) + 1
             except Exception as e:
+                traceback.print_exc()
                 st.error(f"Quiz failed: {e}")
     if st.session_state.get("lesson_quiz"):
         quiz(st.session_state.lesson_quiz, key=f"lesson_{st.session_state.quiz_round}")
@@ -486,6 +494,7 @@ def page_writing():
             try:
                 st.session_state.writing_task = llm.chat_json(prompts.writing_prompt_messages(task_type))
             except Exception as e:
+                traceback.print_exc()
                 st.error(f"Could not create a task: {e}")
 
     task = st.session_state.get("writing_task")
@@ -502,7 +511,10 @@ def page_writing():
     words = len(text.split())
     st.caption(f"{words} words")
 
-    if st.button("✨ Check my writing", type="primary", disabled=words < 5) and not need_key():
+    if st.button("✨ Check my writing", type="primary") and not need_key():
+        if words < 5:
+            st.warning("Please write at least a few sentences first.")
+            st.stop()
         with st.spinner("Your tutor is reading carefully…"):
             try:
                 fb = llm.chat_json(prompts.writing_feedback_messages(task_type, task_text, text))
@@ -510,6 +522,7 @@ def page_writing():
                 memory.log_score("Writing", fb.get("overall", 0))
                 memory.log_mistakes(fb.get("corrections"))
             except Exception as e:
+                traceback.print_exc()
                 st.error(f"Feedback failed: {e}")
 
     fb = st.session_state.get("writing_feedback")
@@ -559,6 +572,7 @@ def page_speaking():
                 st.session_state.pop("speak_fb", None)
                 st.session_state.pop("_audio_speak_q", None)
             except Exception as e:
+                traceback.print_exc()
                 st.error(f"Could not create a question: {e}")
 
     q = st.session_state.get("speak_q")
@@ -598,6 +612,7 @@ def page_speaking():
             memory.log_score("Speaking", fb.get("overall", 0))
             memory.log_mistakes(fb.get("corrections"))
         except Exception as e:
+            traceback.print_exc()
             st.error(f"Analysis failed: {e}")
 
     fb = st.session_state.get("speak_fb")
@@ -656,6 +671,7 @@ def page_listening():
             st.session_state.listening = data
             st.session_state.listen_round = st.session_state.get("listen_round", 0) + 1
         except Exception as e:
+            traceback.print_exc()
             st.error(f"Could not create the exercise: {e}")
 
     ex = st.session_state.get("listening")
@@ -696,6 +712,7 @@ def page_library():
                 else:
                     st.warning(f"No readable text in {f.name} (scanned PDF?)")
             except Exception as e:
+                traceback.print_exc()
                 st.error(f"Could not read {f.name}: {e}")
 
     section("LIBRARY")
