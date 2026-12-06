@@ -164,10 +164,42 @@ section[data-testid="stSidebar"]{background:#0c1430 !important; border-right:1px
 [data-testid="stFileUploaderDropzone"]{background:var(--panel) !important; border:1px dashed var(--line) !important;}
 [data-testid="stFileUploaderDropzone"] span, [data-testid="stFileUploaderDropzone"] small{color:var(--muted) !important;}
 
-#MainMenu, footer{visibility:hidden;}
+/* Top-right toolbar (Share, star, GitHub, ⋮ menu) and sidebar arrows: make them clearly visible */
+[data-testid="stHeader"]{border-bottom:1px solid var(--line);}
+[data-testid="stToolbar"] button, [data-testid="stToolbar"] a,
+[data-testid="stHeader"] button, [data-testid="stHeader"] a,
+[data-testid="stMainMenu"] button, [data-testid="stAppDeployButton"] button{
+  color:#ffffff !important; opacity:1 !important;
+  background:var(--panel2) !important; border:1px solid var(--line) !important; border-radius:10px !important;
+}
+[data-testid="stToolbar"] button:hover, [data-testid="stHeader"] button:hover,
+[data-testid="stToolbar"] a:hover, [data-testid="stHeader"] a:hover{border-color:var(--neon) !important; box-shadow:var(--glow);}
+[data-testid="stToolbar"] svg, [data-testid="stHeader"] svg, [data-testid="stMainMenu"] svg{
+  color:#ffffff !important; fill:currentColor; opacity:1 !important;
+}
+[data-testid="stToolbar"] span, [data-testid="stToolbar"] p, [data-testid="stHeader"] span{color:#ffffff !important;}
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"] button,
+[data-testid="stSidebarCollapsedControl"] button{
+  color:var(--bg) !important; background:var(--neon) !important; border-radius:10px !important; opacity:1 !important;
+}
+[data-testid="stExpandSidebarButton"] svg, [data-testid="stSidebarCollapseButton"] svg,
+[data-testid="stSidebarCollapsedControl"] svg{color:var(--bg) !important; fill:currentColor;}
+[data-testid="stSidebarCollapseButton"]{visibility:visible !important; opacity:1 !important;}
+/* menus opened from the ⋮ button */
+[data-testid="stMainMenuPopover"], [data-testid="stMainMenuList"]{background:#121a38 !important;}
+[data-testid="stMainMenuPopover"] *, [data-testid="stMainMenuList"] *{color:var(--text) !important;}
+
+footer{visibility:hidden;}
 
 /* Mobile */
 @media (max-width: 768px){
+  /* iPhone: 16px text stops Safari zooming in when you tap a box */
+  input, textarea, select, .stTextArea textarea, .stTextInput input, [data-testid="stChatInput"] textarea{font-size:16px !important;}
+  .stButton>button, .stFormSubmitButton>button{min-height:46px;}            /* easy to tap */
+  .stat .num{font-size:1.35rem;} .stat{padding:10px 8px;}
+  .card{padding:14px 16px;}
+  [data-testid="stChatMessage"]{padding:10px 12px;}
+  .block-container{padding-bottom:7rem;}                                     /* room above the chat box */
   .hero{padding:18px 16px;}
   .hero h1{font-size:1.4rem;}
   .block-container{padding-left:.8rem; padding-right:.8rem;}
