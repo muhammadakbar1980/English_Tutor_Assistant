@@ -292,6 +292,39 @@ def need_key() -> bool:
     return True
 
 
+def run_system_check():
+    """Tests key, Groq chat, JSON, tools, voice and web search; shows ✅/❌ with the reason."""
+    import sys as _sys
+
+    def show(name, fn):
+        try:
+            detail = fn()
+            st.success(f"✅ {name}" + (f": {detail}" if detail else ""))
+        except Exception as e:
+            traceback.print_exc()
+            st.error(f"❌ {name}: {type(e).__name__}: {str(e)[:300]}")
+
+    key = get_api_key()
+    st.write(f"Python {_sys.version.split()[0]} · Streamlit {st.__version__}")
+    if not key:
+        st.error("❌ API key: not found. Add GROQ_API_KEY in Settings → Secrets.")
+        return
+    st.success(f"✅ API key found ({key[:4]}…{key[-4:]}, {len(key)} characters)")
+    show("Groq chat", lambda: backend.chat([{"role": "user", "content": "Say OK"}], max_tokens=50)[:40])
+    show("Groq JSON", lambda: str(backend.chat_json([{"role": "user", "content": 'Return JSON {"ok": true}'}])))
+    show("Agent tools", lambda: (backend.chat_with_tools(
+        [{"role": "user", "content": "Look up the word 'happy' in the dictionary."}],
+        backend.get_schemas()).tool_calls and "model called a tool") or "model answered without tools")
+    def _search():
+        text, found = backend.web_search("present perfect tense")
+        if not found:
+            raise RuntimeError(text[:200])
+        return f"{len(found)} results"
+    show("Web search", _search)
+    show("Voice (Groq)", lambda: f"{len(backend._groq_tts('Hello there.', st.session_state.voice))} bytes")
+    show("Voice (backup)", lambda: f"{len(backend._gtts('Hello there.'))} bytes")
+
+
 # ======================================================================
 # PAGE: HOME
 # ======================================================================
@@ -760,6 +793,11 @@ with st.sidebar:
     st.markdown(f"<div class='memory'>{html.escape(memory.memory_summary()).replace(chr(10), '<br>')}</div>",
                 unsafe_allow_html=True)
     st.caption("Memory lasts until you close or refresh this tab.")
+    with st.expander("🩺 System check"):
+        st.caption("Tests each part of the app and shows what works.")
+        if st.button("Run check", width="stretch"):
+            run_system_check()
+
     if st.button("♻️ Start a new session", width="stretch"):
         memory.memory_reset()
         for k in list(st.session_state):
