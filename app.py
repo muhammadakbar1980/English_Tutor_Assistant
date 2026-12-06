@@ -1,0 +1,763 @@
+"""
+app.py - LinguaPulse: agentic AI English tutor (Groq + Streamlit)
+Contains the neon theme, shared UI parts and all pages. The "brain" is in backend.py.
+Run locally:  streamlit run app.py
+"""
+
+import html
+import os
+import sys
+
+import streamlit as st
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # find backend.py
+
+st.set_page_config(page_title="LinguaPulse · AI English Tutor", page_icon="⚡",
+                   layout="wide", initial_sidebar_state="expanded")
+
+import backend                                                   # noqa: E402
+from backend import (APP_NAME, TAGLINE, CHAT_MODELS, GOALS, LEVELS,  # noqa: E402
+                     TTS_VOICES, CHAT_HISTORY_TURNS, get_api_key)
+
+# short names used in the page code below
+llm = memory = prompts = agent = audio = materials = backend
+
+
+# ======================================================================
+# NEON THEME (CSS)
+# ======================================================================
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu&display=swap');
+
+:root{
+  --bg:#050816; --bg2:#0a1028; --panel:rgba(14,22,52,.72); --line:rgba(0,212,255,.22);
+  --neon:#00d4ff; --neon2:#3b82f6; --violet:#8b5cf6; --text:#e6f1ff; --muted:#93a4c3;
+  --good:#22e3a0; --warn:#ffb020; --bad:#ff4d6d;
+  --glow:0 0 18px rgba(0,212,255,.35), 0 0 42px rgba(59,130,246,.18);
+}
+
+/* Background */
+.stApp{
+  background:
+    radial-gradient(900px 500px at 10% -10%, rgba(0,212,255,.16), transparent 60%),
+    radial-gradient(800px 500px at 110% 10%, rgba(139,92,246,.16), transparent 60%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+  color:var(--text);
+}
+html, body, [class*="css"], .stMarkdown, p, li, label, input, textarea, button{
+  font-family:'Inter','Noto Nastaliq Urdu',sans-serif;
+}
+.block-container{max-width:1150px; padding-top:1.2rem; padding-bottom:5rem;}
+h1,h2,h3{color:var(--text);}
+.stMarkdown p, .stMarkdown li{unicode-bidi:plaintext; text-align:start; line-height:1.75;}
+
+/* Hero */
+.hero{
+  position:relative; overflow:hidden; border-radius:22px; padding:28px 30px;
+  background:linear-gradient(135deg, rgba(0,212,255,.14), rgba(59,130,246,.10) 45%, rgba(139,92,246,.14));
+  border:1px solid var(--line); box-shadow:var(--glow); margin-bottom:22px;
+}
+.hero:before{
+  content:""; position:absolute; inset:-40% -10% auto auto; width:380px; height:380px;
+  background:radial-gradient(circle, rgba(0,212,255,.25), transparent 65%); filter:blur(10px);
+}
+.hero .kicker{font-size:.78rem; letter-spacing:.22em; text-transform:uppercase; color:var(--neon); font-weight:600;}
+.hero h1{
+  font-family:'Orbitron',sans-serif; font-size:2.1rem; margin:.3rem 0 .4rem 0; line-height:1.15;
+  background:linear-gradient(90deg,#fff 0%, var(--neon) 50%, var(--neon2) 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+.hero p{color:var(--muted); margin:0; font-size:1rem; max-width:720px;}
+
+/* Glass cards */
+.card{
+  background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:18px 20px;
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); height:100%;
+  transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.card:hover{transform:translateY(-3px); box-shadow:var(--glow); border-color:rgba(0,212,255,.55);}
+.card .icon{font-size:1.7rem;}
+.card h4{margin:.45rem 0 .3rem 0; color:var(--text); font-weight:700;}
+.card p{color:var(--muted); font-size:.92rem; margin:0;}
+
+/* Stat tiles */
+.stat{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px 16px; text-align:center;}
+.stat .num{font-family:'Orbitron',sans-serif; font-size:1.7rem; color:var(--neon); text-shadow:0 0 12px rgba(0,212,255,.6);}
+.stat .lbl{color:var(--muted); font-size:.8rem; letter-spacing:.06em; text-transform:uppercase;}
+
+/* Score ring */
+.ring{
+  width:118px; height:118px; border-radius:50%; margin:auto; display:flex; align-items:center; justify-content:center;
+  background:conic-gradient(var(--neon) calc(var(--p)*1%), rgba(255,255,255,.07) 0);
+  box-shadow:var(--glow);
+}
+.ring span{
+  width:92px; height:92px; border-radius:50%; background:var(--bg2); display:flex; align-items:center; justify-content:center;
+  font-family:'Orbitron',sans-serif; font-size:1.6rem; color:#fff;
+}
+
+/* Section title + pills */
+.section{font-family:'Orbitron',sans-serif; font-size:1.05rem; letter-spacing:.06em; color:var(--neon); margin:18px 0 10px 0;}
+.pill{display:inline-block; padding:3px 11px; border-radius:999px; font-size:.78rem; margin:2px 4px 2px 0;
+  border:1px solid var(--line); background:rgba(0,212,255,.08); color:var(--text);}
+
+/* Correction rows */
+.fix{border-left:3px solid var(--neon); background:rgba(0,212,255,.06); border-radius:10px; padding:10px 14px; margin:8px 0;}
+.fix .bad{color:var(--bad); text-decoration:line-through;}
+.fix .good{color:var(--good); font-weight:600;}
+.fix .why{color:var(--muted); font-size:.88rem;}
+
+/* Source chips */
+.src a{color:var(--neon) !important; text-decoration:none;}
+.src{font-size:.86rem; padding:6px 10px; border-radius:10px; background:rgba(255,255,255,.04); margin:4px 0; border:1px solid rgba(255,255,255,.06);}
+
+/* Buttons */
+.stButton>button, .stDownloadButton>button, .stFormSubmitButton>button{
+  border-radius:12px; border:1px solid rgba(0,212,255,.55); color:#fff; font-weight:600;
+  background:linear-gradient(90deg, rgba(0,212,255,.18), rgba(59,130,246,.18));
+  transition:all .15s ease;
+}
+.stButton>button:hover, .stFormSubmitButton>button:hover{
+  box-shadow:var(--glow); border-color:var(--neon); color:#fff; transform:translateY(-1px);
+}
+.stButton>button[kind="primary"], .stFormSubmitButton>button[kind="primary"]{
+  background:linear-gradient(90deg, var(--neon), var(--neon2)); color:#03101f; border:none;
+}
+
+/* Inputs */
+.stTextArea textarea, .stTextInput input, [data-baseweb="select"]>div{
+  background:rgba(10,16,40,.85) !important; border:1px solid var(--line) !important; border-radius:12px !important; color:var(--text) !important;
+}
+.stTextArea textarea:focus, .stTextInput input:focus{border-color:var(--neon) !important; box-shadow:var(--glow) !important;}
+
+/* Tabs */
+.stTabs [data-baseweb="tab-list"]{gap:6px;}
+.stTabs [data-baseweb="tab"]{background:rgba(255,255,255,.04); border-radius:10px; padding:6px 14px; border:1px solid rgba(255,255,255,.06);}
+.stTabs [aria-selected="true"]{border-color:var(--neon) !important; box-shadow:var(--glow);}
+
+/* Chat */
+[data-testid="stChatMessage"]{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px 16px;}
+[data-testid="stChatInput"] textarea{background:rgba(10,16,40,.9) !important;}
+
+/* Sidebar */
+section[data-testid="stSidebar"]{background:linear-gradient(180deg,#060b1f,#0a1230); border-right:1px solid var(--line);}
+.memory{font-size:.85rem; color:var(--muted); background:rgba(0,212,255,.05); border:1px dashed var(--line); border-radius:12px; padding:10px 12px;}
+
+/* Expanders, alerts */
+[data-testid="stExpander"]{border:1px solid var(--line); border-radius:14px; background:rgba(14,22,52,.45);}
+
+/* readable labels even if .streamlit/config.toml is missing */
+[data-testid="stWidgetLabel"] p, [data-testid="stWidgetLabel"] label, .stRadio label p,
+.stCheckbox label p, [data-testid="stToggle"] p, [data-testid="stExpander"] summary p{color:var(--text) !important;}
+[data-testid="stCaptionContainer"]{color:var(--muted) !important;}
+
+#MainMenu, footer{visibility:hidden;}
+
+/* Responsive */
+@media (max-width: 768px){
+  .hero{padding:20px 18px;}
+  .hero h1{font-size:1.45rem;}
+  .block-container{padding-left:.8rem; padding-right:.8rem;}
+  .ring{width:96px; height:96px;} .ring span{width:74px; height:74px; font-size:1.25rem;}
+}
+</style>
+"""
+
+
+def inject_css():
+    st.markdown(CSS, unsafe_allow_html=True)
+
+
+# ======================================================================
+# SHARED UI COMPONENTS
+# ======================================================================
+def esc(text) -> str:
+    return html.escape(str(text or ""))
+
+
+def hero(kicker: str, title: str, subtitle: str):
+    st.markdown(f"""<div class="hero"><div class="kicker">{esc(kicker)}</div>
+<h1>{esc(title)}</h1><p>{esc(subtitle)}</p></div>""", unsafe_allow_html=True)
+
+
+def section(title: str):
+    st.markdown(f"<div class='section'>{esc(title)}</div>", unsafe_allow_html=True)
+
+
+def card(icon: str, title: str, text: str):
+    st.markdown(f"<div class='card'><div class='icon'>{icon}</div><h4>{esc(title)}</h4>"
+                f"<p>{esc(text)}</p></div>", unsafe_allow_html=True)
+
+
+def stat(value, label: str):
+    st.markdown(f"<div class='stat'><div class='num'>{esc(value)}</div>"
+                f"<div class='lbl'>{esc(label)}</div></div>", unsafe_allow_html=True)
+
+
+def score_ring(score, label="Overall"):
+    p = max(0, min(100, int(score or 0)))
+    st.markdown(f"<div class='ring' style='--p:{p}'><span>{p}</span></div>"
+                f"<p style='text-align:center;color:#93a4c3;margin-top:6px'>{esc(label)}</p>",
+                unsafe_allow_html=True)
+
+
+def subscores(scores: dict):
+    if not scores:
+        return
+    cols = st.columns(len(scores))
+    for col, (name, val) in zip(cols, scores.items()):
+        with col:
+            st.markdown(f"**{name.replace('_', ' ').title()}**")
+            st.progress(min(1.0, max(0.0, float(val) / 10)), text=f"{val}/10")
+
+
+def pills(items):
+    if items:
+        st.markdown("".join(f"<span class='pill'>{esc(i)}</span>" for i in items),
+                    unsafe_allow_html=True)
+
+
+def corrections(items):
+    for c in items or []:
+        st.markdown(
+            f"<div class='fix'><span class='bad'>{esc(c.get('original'))}</span> → "
+            f"<span class='good'>{esc(c.get('corrected'))}</span>"
+            f"<div class='why'>{esc(c.get('explanation'))}</div></div>", unsafe_allow_html=True)
+
+
+def sources(items):
+    if not items:
+        return
+    with st.expander(f"🔗 Sources used ({len(items)})"):
+        for s in items:
+            title = esc(s.get("title") or s.get("url"))
+            url = s.get("url")
+            link = f"<a href='{esc(url)}' target='_blank'>{title}</a>" if url else title
+            st.markdown(f"<div class='src'>{link}</div>", unsafe_allow_html=True)
+
+
+def speak_button(text: str, key: str, label="🔊 Listen"):
+    """Button that turns text into speech; audio is kept in the session so it plays after reruns."""
+    store = f"_audio_{key}"
+    if st.button(label, key=f"btn_{key}"):
+        with st.spinner("Generating voice…"):
+            try:
+                st.session_state[store] = audio.text_to_speech(text, st.session_state.voice)
+            except Exception as e:
+                st.error(f"Voice failed: {e}")
+    if store in st.session_state:
+        data, mime = st.session_state[store]
+        st.audio(data, format=mime)
+
+
+def quiz(questions, key: str, skill: str = "Quiz"):
+    """Interactive multiple-choice quiz with scoring and explanations."""
+    result_key = f"_quiz_result_{key}"
+    with st.form(f"form_{key}"):
+        answers = []
+        for i, q in enumerate(questions):
+            st.markdown(f"**Q{i + 1}. {q.get('question', '')}**")
+            answers.append(st.radio("Choose one", q.get("options", []), index=None,
+                                    key=f"{key}_q{i}", label_visibility="collapsed"))
+        submitted = st.form_submit_button("✅ Check answers", type="primary")
+    if submitted:
+        correct = sum(1 for q, a in zip(questions, answers)
+                      if a is not None and q["options"].index(a) == int(q.get("answer_index", -1)))
+        score = round(100 * correct / max(1, len(questions)))
+        st.session_state[result_key] = {"answers": answers, "score": score, "correct": correct}
+        memory.log_score(skill, score)
+
+    res = st.session_state.get(result_key)
+    if res:
+        c1, c2 = st.columns([1, 3])
+        with c1:
+            score_ring(res["score"], f"{res['correct']}/{len(questions)} correct")
+        with c2:
+            for i, (q, a) in enumerate(zip(questions, res["answers"])):
+                right = q["options"][int(q.get("answer_index", 0))]
+                ok = a == right
+                st.markdown(f"{'✅' if ok else '❌'} **Q{i + 1}** — correct answer: **{right}**  \n"
+                            f"<span style='color:#93a4c3'>{esc(q.get('explanation'))}</span>",
+                            unsafe_allow_html=True)
+
+
+def need_key() -> bool:
+    """Shows a friendly message when no API key is configured."""
+    if get_api_key():
+        return False
+    st.warning("Add your Groq API key in the sidebar (or GROQ_API_KEY on Render) to start.")
+    return True
+
+
+# ======================================================================
+# PAGE: HOME
+# ======================================================================
+def page_home():
+    hero("AI English Tutor", APP_NAME, TAGLINE + ". Learn from the web or your own notes — "
+            "your tutor remembers your level, scores and mistakes during this session.")
+
+    s = st.session_state
+    c1, c2, c3, c4 = st.columns(4)
+    with c1:
+        stat(s.activity, "Activities")
+    with c2:
+        stat(len(s.lessons), "Lessons")
+    with c3:
+        avg = [v for v in (memory.skill_average(k) for k in ("Writing", "Speaking", "Listening", "Quiz")) if v]
+        stat(round(sum(avg) / len(avg)) if avg else "—", "Avg score")
+    with c4:
+        stat(len(s.mistakes), "Mistakes logged")
+
+    section("CHOOSE YOUR PRACTICE")
+    features = [
+        ("💬", "AI Tutor", "Ask anything. Nova searches the web, your notes and the dictionary to teach you."),
+        ("📘", "Lessons", "Get a full mini-lesson on any grammar or vocabulary topic, then take a quiz."),
+        ("✍️", "Writing Coach", "Write essays, emails or IELTS tasks and get scores, corrections and a better version."),
+        ("🎙️", "Speaking Coach", "Record your answer. Get fluency, grammar and vocabulary feedback plus a model answer."),
+        ("🎧", "Listening Lab", "Listen to AI-generated dialogues and talks, then answer comprehension questions."),
+        ("📂", "My Materials", "Upload PDFs, Word files or notes and let the tutor teach from them."),
+    ]
+    for row in (features[:3], features[3:]):
+        cols = st.columns(3)
+        for col, (icon, title, text) in zip(cols, row):
+            with col:
+                card(icon, title, text)
+        st.write("")
+
+    section("SESSION PROGRESS")
+    if s.scores:
+        st.line_chart({"Score": [x["score"] for x in s.scores]}, height=220, color="#00d4ff")
+        st.caption("Scores this session: " + ", ".join(f"{x['skill']} {x['score']:.0f}" for x in s.scores[-8:]))
+    else:
+        st.info("Complete a writing, speaking, listening or quiz activity to see your progress here.")
+
+    if s.mistakes:
+        section("MISTAKES TO REVISIT")
+        corrections(s.mistakes[-5:])
+
+
+# ======================================================================
+# PAGE: TUTOR
+# ======================================================================
+STARTERS = [
+    "What is the difference between 'since' and 'for'?",
+    "Teach me 10 useful phrasal verbs for the office",
+    "Check my sentence: She don't like to went there.",
+    "How can I improve my IELTS speaking score?",
+]
+
+
+def page_tutor():
+    hero("Agentic Tutor", "Chat with Nova",
+            "Nova decides when to search the web, read lesson pages, check the dictionary or "
+            "look inside your uploaded notes.")
+
+    c1, c2 = st.columns(2)
+    use_web = c1.toggle("🌐 Allow web search", value=True)
+    use_mat = c2.toggle("📄 Use my materials", value=bool(st.session_state.materials),
+                        disabled=not st.session_state.materials)
+
+    if not st.session_state.chat:
+        section("TRY ASKING")
+        cols = st.columns(2)
+        for i, q in enumerate(STARTERS):
+            if cols[i % 2].button(q, key=f"starter_{i}", width="stretch"):
+                st.session_state._pending_chat = q
+                st.rerun()
+
+    for i, m in enumerate(st.session_state.chat):
+        with st.chat_message(m["role"], avatar="🧑‍🎓" if m["role"] == "user" else "🤖"):
+            st.markdown(m["content"])
+            if m["role"] == "assistant":
+                sources(m.get("sources"))
+                if i == len(st.session_state.chat) - 1:
+                    speak_button(m["content"][:1500], key=f"chat_{i}", label="🔊 Read aloud")
+
+    typed = st.chat_input("Ask Nova anything about English…")
+    question = typed or st.session_state.pop("_pending_chat", None)
+    if not question or need_key():
+        return
+
+    history = memory.recent_chat(CHAT_HISTORY_TURNS)
+    memory.add_chat("user", question)
+    with st.chat_message("user", avatar="🧑‍🎓"):
+        st.markdown(question)
+
+    with st.chat_message("assistant", avatar="🤖"):
+        try:
+            with st.status("Nova is thinking…", expanded=False) as status:
+                def on_step(label, detail):
+                    status.update(label=f"{label}…")
+                    st.write(f"{label}: *{detail}*")
+
+                messages = [{"role": "system", "content": prompts.tutor_system()}]
+                messages += [{"role": m["role"], "content": m["content"]} for m in history]
+                messages.append({"role": "user", "content": question})
+                answer, srcs, steps = agent.run_agent(messages, use_web=use_web,
+                                                      use_materials=use_mat, on_step=on_step)
+                status.update(label=f"Done · {len(steps)} tool step(s)", state="complete")
+        except Exception as e:
+            answer, srcs = f"⚠️ Sorry, something went wrong: {e}", []
+
+    st.session_state.chat.append({"role": "assistant", "content": answer, "sources": srcs})
+    st.session_state.activity += 1
+    st.rerun()
+
+
+# ======================================================================
+# PAGE: LESSONS
+# ======================================================================
+IDEAS = ["Present perfect vs past simple", "Conditionals (zero to third)", "Phrasal verbs with 'get'",
+         "Linking words for essays", "Polite requests in business emails", "Articles: a, an, the"]
+
+
+def page_lessons():
+    hero("Smart Lessons", "Learn any topic",
+            "Your tutor searches trusted online lessons or your own material, then teaches you step by step.")
+
+    c1, c2 = st.columns([3, 2])
+    topic = c1.text_input("Lesson topic", placeholder="e.g. Reported speech, IELTS Task 1 vocabulary…")
+    has_mat = bool(st.session_state.materials)
+    options = {"🌐 Online sources": "web"}
+    if has_mat:
+        options = {"🌐 Online sources": "web", "📄 My materials": "materials", "🔀 Both": "both"}
+    source = c2.radio("Learn from", list(options), horizontal=True)
+    pills(IDEAS)
+
+    if st.button("🚀 Teach me", type="primary", disabled=not topic.strip()) and not need_key():
+        mode = options[source]
+        try:
+            with st.status("Preparing your lesson…", expanded=True) as status:
+                def on_step(label, detail):
+                    status.update(label=f"{label}…")
+                    st.write(f"{label}: *{detail}*")
+
+                messages = [{"role": "system", "content": prompts.tutor_system()},
+                            {"role": "user", "content": prompts.lesson_task(topic.strip(), mode)}]
+                text, srcs, _ = agent.run_agent(messages, use_web=mode in ("web", "both"),
+                                                use_materials=mode in ("materials", "both"),
+                                                on_step=on_step)
+                status.update(label="Lesson ready ✔", state="complete", expanded=False)
+            st.session_state.lesson = {"topic": topic.strip(), "text": text, "sources": srcs}
+            st.session_state.pop("lesson_quiz", None)
+            memory.log_lesson(topic.strip())
+        except Exception as e:
+            st.error(f"Could not build the lesson: {e}")
+
+    lesson = st.session_state.get("lesson")
+    if not lesson:
+        return
+
+    section(f"LESSON · {lesson['topic'].upper()}")
+    st.markdown(lesson["text"])
+    sources(lesson["sources"])
+    speak_button(lesson["text"][:1200], key="lesson", label="🔊 Listen to the lesson start")
+
+    section("CHECK YOUR UNDERSTANDING")
+    if st.button("🧠 Make a quiz on this lesson"):
+        with st.spinner("Creating quiz…"):
+            try:
+                data = llm.chat_json(prompts.quiz_messages(lesson["text"]))
+                st.session_state.lesson_quiz = data.get("questions", [])
+                st.session_state.quiz_round = st.session_state.get("quiz_round", 0) + 1
+            except Exception as e:
+                st.error(f"Quiz failed: {e}")
+    if st.session_state.get("lesson_quiz"):
+        quiz(st.session_state.lesson_quiz, key=f"lesson_{st.session_state.quiz_round}")
+
+
+# ======================================================================
+# PAGE: WRITING
+# ======================================================================
+TASK_TYPES = ["Paragraph", "Formal email", "Informal letter", "Opinion essay",
+              "IELTS Task 2 essay", "IELTS Task 1 report", "Story", "Product review"]
+
+
+def page_writing():
+    hero("Writing Coach", "Write better English",
+            "Get a task, write your answer, and receive scores, corrections, vocabulary upgrades and an improved version.")
+
+    c1, c2 = st.columns([2, 1])
+    task_type = c1.selectbox("Task type", TASK_TYPES)
+    c2.write("")
+    if c2.button("🎲 Give me a task", width="stretch") and not need_key():
+        with st.spinner("Creating a task…"):
+            try:
+                st.session_state.writing_task = llm.chat_json(prompts.writing_prompt_messages(task_type))
+            except Exception as e:
+                st.error(f"Could not create a task: {e}")
+
+    task = st.session_state.get("writing_task")
+    task_text = ""
+    if task:
+        task_text = task.get("task", "")
+        st.markdown(f"<div class='card'><div class='icon'>📝</div><h4>{esc(task.get('title'))}</h4>"
+                    f"<p>{esc(task_text)}</p><p style='margin-top:8px'>Length: "
+                    f"{esc(task.get('word_limit'))}</p></div>", unsafe_allow_html=True)
+        pills(task.get("tips", []))
+
+    text = st.text_area("Your writing", height=260, key="writing_text",
+                        placeholder="Write here… (or paste your own text for checking)")
+    words = len(text.split())
+    st.caption(f"{words} words")
+
+    if st.button("✨ Check my writing", type="primary", disabled=words < 5) and not need_key():
+        with st.spinner("Your tutor is reading carefully…"):
+            try:
+                fb = llm.chat_json(prompts.writing_feedback_messages(task_type, task_text, text))
+                st.session_state.writing_feedback = fb
+                memory.log_score("Writing", fb.get("overall", 0))
+                memory.log_mistakes(fb.get("corrections"))
+            except Exception as e:
+                st.error(f"Feedback failed: {e}")
+
+    fb = st.session_state.get("writing_feedback")
+    if not fb:
+        return
+
+    section("YOUR RESULTS")
+    c1, c2 = st.columns([1, 3])
+    with c1:
+        score_ring(fb.get("overall"), f"Level ≈ {fb.get('cefr_estimate', '?')}")
+    with c2:
+        st.markdown(fb.get("summary", ""))
+        subscores(fb.get("scores", {}))
+
+    t1, t2, t3, t4 = st.tabs(["🛠️ Corrections", "📚 Vocabulary", "✅ Improved version", "💪 Strengths"])
+    with t1:
+        corrections(fb.get("corrections")) if fb.get("corrections") else st.success("No major mistakes found!")
+    with t2:
+        for v in fb.get("vocabulary_upgrades", []):
+            st.markdown(f"**{v.get('word')}** → **{v.get('better')}**  \n*{v.get('example')}*")
+    with t3:
+        st.markdown(fb.get("improved_version", ""))
+        speak_button(fb.get("improved_version", "")[:1200], key="writing_improved")
+    with t4:
+        for s in fb.get("strengths", []):
+            st.markdown(f"- {s}")
+    if fb.get("next_step"):
+        st.info(f"🎯 **Next step:** {fb['next_step']}")
+
+
+# ======================================================================
+# PAGE: SPEAKING
+# ======================================================================
+def page_speaking():
+    hero("Speaking Coach", "Speak with confidence",
+            "Answer a question out loud. Your tutor transcribes it, scores fluency, grammar and vocabulary, "
+            "and shows a model answer you can listen to.")
+
+    c1, c2 = st.columns([3, 1])
+    custom = c1.text_input("Your own question or topic (optional)",
+                           placeholder="e.g. Describe your hometown")
+    c2.write("")
+    if c2.button("🎲 New question", width="stretch") and not need_key():
+        with st.spinner("Choosing a question…"):
+            try:
+                st.session_state.speak_q = llm.chat_json(prompts.speaking_question_messages())
+                st.session_state.pop("speak_fb", None)
+                st.session_state.pop("_audio_speak_q", None)
+            except Exception as e:
+                st.error(f"Could not create a question: {e}")
+
+    q = st.session_state.get("speak_q")
+    question = custom.strip() or (q.get("question") if q else "")
+    if not question:
+        st.info("Click **New question** or type your own topic to begin.")
+        return
+
+    st.markdown(f"<div class='card'><div class='icon'>🎤</div><h4>Your question</h4>"
+                f"<p style='color:#e6f1ff;font-size:1.05rem'>{esc(question)}</p></div>",
+                unsafe_allow_html=True)
+    if q and not custom.strip():
+        pills(q.get("hints", []))
+        st.caption(f"Try to speak for about {q.get('target_seconds', 60)} seconds.")
+    speak_button(question, key="speak_q", label="🔊 Hear the question")
+
+    section("RECORD YOUR ANSWER")
+    rec = st.audio_input("Press the mic, speak, then press stop")
+    with st.expander("No microphone? Upload an audio file instead"):
+        up = st.file_uploader("Audio file", type=["wav", "mp3", "m4a", "ogg", "webm"])
+    clip = rec or up
+
+    if clip and st.button("🧠 Analyse my speaking", type="primary") and not need_key():
+        try:
+            with st.spinner("Listening to your answer…"):
+                result = audio.transcribe(clip.getvalue(), clip.name or "speech.wav")
+            transcript = result["text"]
+            if len(transcript.split()) < 3:
+                st.warning("I could not hear enough words. Please record again a bit louder.")
+                return
+            wpm = round(len(transcript.split()) / (result["duration"] / 60)) if result.get("duration") else None
+            with st.spinner("Scoring your answer…"):
+                fb = llm.chat_json(prompts.speaking_feedback_messages(question, transcript, wpm))
+            fb["transcript"], fb["wpm"] = transcript, wpm
+            st.session_state.speak_fb = fb
+            st.session_state.pop("_audio_speak_model", None)
+            memory.log_score("Speaking", fb.get("overall", 0))
+            memory.log_mistakes(fb.get("corrections"))
+        except Exception as e:
+            st.error(f"Analysis failed: {e}")
+
+    fb = st.session_state.get("speak_fb")
+    if not fb:
+        return
+
+    section("YOUR RESULTS")
+    c1, c2 = st.columns([1, 3])
+    with c1:
+        score_ring(fb.get("overall"), f"{fb.get('wpm') or '—'} words/min")
+    with c2:
+        st.markdown(fb.get("summary", ""))
+        subscores(fb.get("scores", {}))
+
+    t1, t2, t3, t4 = st.tabs(["📝 What you said", "🛠️ Corrections", "🗣️ Pronunciation & phrases", "⭐ Model answer"])
+    with t1:
+        st.markdown(f"> {fb.get('transcript', '')}")
+        st.caption("Natural speed for conversation is about 110-150 words per minute.")
+    with t2:
+        corrections(fb.get("corrections")) if fb.get("corrections") else st.success("Great grammar!")
+        for s in fb.get("strengths", []):
+            st.markdown(f"- 💪 {s}")
+    with t3:
+        for tip in fb.get("pronunciation_tips", []):
+            st.markdown(f"- {tip}")
+        pills(fb.get("useful_phrases", []))
+    with t4:
+        st.markdown(fb.get("model_answer", ""))
+        speak_button(fb.get("model_answer", ""), key="speak_model", label="🔊 Listen to the model answer")
+
+
+# ======================================================================
+# PAGE: LISTENING
+# ======================================================================
+KINDS = ["short dialogue between two people", "short talk / announcement",
+         "news-style report", "story", "lecture extract"]
+TOPICS = ["At the airport", "Job interview", "Climate change", "Ordering food",
+          "Healthy habits", "Technology at work"]
+
+
+def page_listening():
+    hero("Listening Lab", "Train your ears",
+            "Listen to a natural passage at your level, answer the questions, then check the transcript.")
+
+    c1, c2 = st.columns(2)
+    topic = c1.text_input("Topic", value="", placeholder="e.g. " + TOPICS[0])
+    kind = c2.selectbox("Type", KINDS)
+    pills(TOPICS)
+
+    if st.button("🎧 Create listening exercise", type="primary") and not need_key():
+        try:
+            with st.spinner("Writing the script…"):
+                data = llm.chat_json(prompts.listening_messages(topic.strip() or TOPICS[0], kind))
+            with st.spinner("Recording the audio…"):
+                data["audio"] = audio.text_to_speech(data.get("script", ""), st.session_state.voice)
+            st.session_state.listening = data
+            st.session_state.listen_round = st.session_state.get("listen_round", 0) + 1
+        except Exception as e:
+            st.error(f"Could not create the exercise: {e}")
+
+    ex = st.session_state.get("listening")
+    if not ex:
+        return
+
+    section(ex.get("title", "LISTENING").upper())
+    audio_bytes, mime = ex["audio"]
+    st.audio(audio_bytes, format=mime)
+    st.caption("Tip: listen twice before answering. Don't open the transcript yet!")
+
+    quiz(ex.get("questions", []), key=f"listen_{st.session_state.listen_round}", skill="Listening")
+
+    with st.expander("📜 Show transcript"):
+        st.markdown(ex.get("script", ""))
+    if ex.get("vocabulary"):
+        with st.expander("📚 Key vocabulary"):
+            for v in ex["vocabulary"]:
+                st.markdown(f"**{v.get('word')}** — {v.get('meaning')}")
+
+
+# ======================================================================
+# PAGE: LIBRARY
+# ======================================================================
+def page_library():
+    hero("My Materials", "Teach from your notes",
+            "Upload PDFs, Word files or text notes. The tutor uses them in Chat and Lessons. "
+            "Files stay only in this session and are not stored on the server.")
+
+    files = st.file_uploader("Upload study material", type=["pdf", "docx", "txt", "md"],
+                             accept_multiple_files=True)
+    if files and st.button("📥 Add to my library", type="primary"):
+        for f in files:
+            try:
+                n = materials.add_material(f)
+                if n:
+                    st.success(f"Added **{f.name}** ({n} sections)")
+                else:
+                    st.warning(f"No readable text in {f.name} (scanned PDF?)")
+            except Exception as e:
+                st.error(f"Could not read {f.name}: {e}")
+
+    section("LIBRARY")
+    mats = st.session_state.materials
+    if not mats:
+        st.info("No materials yet. Upload a file above, then ask Nova about it in the Tutor or Lessons page.")
+        return
+    for i, m in enumerate(mats):
+        with st.expander(f"📄 {m['name']} · {len(m['chunks'])} sections · {m['chars']:,} characters"):
+            st.caption(m["preview"] + "…")
+            if st.button("🗑️ Remove", key=f"rm_{i}"):
+                st.session_state.materials.pop(i)
+                st.rerun()
+
+
+# ======================================================================
+# MAIN: SIDEBAR + NAVIGATION
+# ======================================================================
+
+
+
+inject_css()
+memory.memory_init()
+
+# ---------------- Sidebar: learner settings + short-term memory ----------------
+with st.sidebar:
+    st.markdown(f"<h2 style='font-family:Orbitron;color:#00d4ff;margin-bottom:0'>⚡ {APP_NAME}</h2>"
+                "<p style='color:#93a4c3;margin-top:2px'>AI English Tutor</p>", unsafe_allow_html=True)
+
+    if not get_api_key():
+        st.text_input("Groq API key", type="password", key="user_api_key",
+                      help="On Render, set GROQ_API_KEY in Environment to hide this box.")
+
+    st.selectbox("Your level", LEVELS, key="level")
+    st.selectbox("Your goal", GOALS, key="goal")
+    st.toggle("Explain in Urdu too", key="explain_urdu")
+    with st.expander("⚙️ AI & voice settings"):
+        labels = list(CHAT_MODELS)
+        current = [k for k, v in CHAT_MODELS.items() if v == st.session_state.model]
+        choice = st.selectbox("AI model", labels, index=labels.index(current[0]) if current else 0)
+        st.session_state.model = CHAT_MODELS[choice]
+        st.selectbox("Tutor voice", TTS_VOICES, key="voice")
+
+    st.markdown("#### 🧠 Session memory")
+    st.markdown(f"<div class='memory'>{html.escape(memory.memory_summary()).replace(chr(10), '<br>')}</div>",
+                unsafe_allow_html=True)
+    st.caption("Memory lasts until you close or refresh this tab.")
+    if st.button("♻️ Start a new session", width="stretch"):
+        memory.memory_reset()
+        for k in list(st.session_state):
+            if k.startswith(("_audio_", "_quiz_", "lesson", "writing_", "speak_", "listen")):
+                del st.session_state[k]
+        st.rerun()
+
+# ---------------- Navigation (top bar, collapses nicely on mobile) ----------------
+pages = [
+    st.Page(page_home, title="Home", icon="🏠", url_path="home", default=True),
+    st.Page(page_tutor, title="AI Tutor", icon="💬", url_path="tutor"),
+    st.Page(page_lessons, title="Lessons", icon="📘", url_path="lessons"),
+    st.Page(page_writing, title="Writing", icon="✍️", url_path="writing"),
+    st.Page(page_speaking, title="Speaking", icon="🎙️", url_path="speaking"),
+    st.Page(page_listening, title="Listening", icon="🎧", url_path="listening"),
+    st.Page(page_library, title="My Materials", icon="📂", url_path="materials"),
+]
+st.navigation(pages, position="top").run()
